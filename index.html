@@ -4131,6 +4131,23 @@
                 btnShowFront.addEventListener('click', showFrontSide);
                 btnShowBack.addEventListener('click', showBackSide);
 
+                function buildLicenceQrText(data) {
+                    return [
+                        'BDBUS SMART DRIVING LICENCE',
+                        `Name: ${data.fullName || 'N/A'}`,
+                        `Parent: ${data.parentName || 'N/A'}`,
+                        `DOB: ${data.dob || 'N/A'}`,
+                        `Blood: ${data.bloodGroup || 'N/A'}`,
+                        `Licence No: ${data.licenceNo || 'N/A'}`,
+                        `Issue: ${data.issueDate || 'N/A'}`,
+                        `Expiry: ${data.expiryDate || 'N/A'}`,
+                        `Class: ${data.vehicleClass || 'N/A'}`,
+                        `NID: ${data.nid || 'N/A'}`,
+                        `Address: ${data.address || 'N/A'}`,
+                        `Conditions: ${data.conditions || 'N/A'}`
+                    ].join('\n');
+                }
+
                 function drawOfflineQR(container, text, size) {
                     const modules = 25;
                     const quiet = 2;
@@ -4218,19 +4235,40 @@
                     const container = root.querySelector('#dlQrcodeContainer') || qrcodeContainer;
                     if (!container) return;
 
-                    const qrPayload = [
-                        `DL:${data.licenceNo || ''}`,
-                        `DOB:${data.dob || ''}`,
-                        `NID:${data.nid || ''}`,
-                        `EXP:${data.expiryDate || ''}`
-                    ].join('|');
+                    const qrPayload = buildLicenceQrText(data);
+                    const size = 128;
 
                     container.style.display = 'flex';
                     container.style.alignItems = 'center';
                     container.style.justifyContent = 'center';
                     container.innerHTML = '';
 
-                    drawOfflineQR(container, qrPayload, 128);
+                    if (typeof window.QRCode === 'function') {
+                        try {
+                            const temp = document.createElement('div');
+                            new window.QRCode(temp, {
+                                text: qrPayload,
+                                width: size,
+                                height: size,
+                                colorDark: '#0f172a',
+                                colorLight: '#ffffff',
+                                correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.L : 0
+                            });
+
+                            const generated = temp.querySelector('canvas, img');
+                            if (generated) {
+                                generated.style.width = '100%';
+                                generated.style.height = '100%';
+                                generated.style.objectFit = 'contain';
+                                container.appendChild(generated);
+                                return;
+                            }
+                        } catch (err) {
+                            console.warn('Real QRCode failed (payload too long/unicode?), using fallback:', err);
+                        }
+                    }
+
+                    drawOfflineQR(container, qrPayload, size);
                 }
 
                 function populateInputsFromLicenceObj(data) {
@@ -4547,7 +4585,7 @@
 
                 const qrGuardObserver = new MutationObserver(() => {
                     const el = root.querySelector('#dlQrcodeContainer');
-                    if (el && !el.querySelector('canvas') && lastRenderedData) {
+                    if (el && !el.querySelector('canvas, img') && lastRenderedData) {
                         renderQRCode(lastRenderedData);
                     }
                 });
