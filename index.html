@@ -3919,7 +3919,7 @@
         }
         // ===========================================================================
 
-        // ================= SMART DRIVING LICENCE + FIREBASE SYNC CONTROLLER ====================
+       // ================= SMART DRIVING LICENCE + FIREBASE SYNC CONTROLLER ====================
         (function initSmartDrivingLicenceSystem() {
             const runInit = () => {
                 const BDBUS_WATERMARK_LOGO_DATA_URL = 'images/BDBUS Group Official Logo.png';
@@ -4086,6 +4086,9 @@
                         updateBackButtonVisibility();
                     }
                     root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    requestAnimationFrame(() => {
+                        if (lastRenderedData) renderQRCode(lastRenderedData);
+                    });
                 }
 
                 window.closeLicenceUpdateSubView = openCardPage;
@@ -4120,9 +4123,9 @@
                     btnShowFront.style.background = '#1e293b';
                     btnShowFront.style.color = 'var(--text-light)';
                     btnShowFront.style.border = '1px solid rgba(255,255,255,0.12)';
-                    if (lastRenderedData) {
-                        renderQRCode(lastRenderedData);
-                    }
+                    requestAnimationFrame(() => {
+                        if (lastRenderedData) renderQRCode(lastRenderedData);
+                    });
                 }
 
                 btnShowFront.addEventListener('click', showFrontSide);
@@ -4186,6 +4189,8 @@
                     canvas.height = size;
                     canvas.style.width = '100%';
                     canvas.style.height = '100%';
+                    canvas.style.minWidth = '64px';
+                    canvas.style.minHeight = '64px';
                     canvas.style.display = 'block';
 
                     const ctx = canvas.getContext('2d');
@@ -4210,8 +4215,8 @@
                 }
 
                 function renderQRCode(data) {
-                    if (!qrcodeContainer) return;
-                    qrcodeContainer.innerHTML = '';
+                    const container = root.querySelector('#dlQrcodeContainer') || qrcodeContainer;
+                    if (!container) return;
 
                     const qrPayload = [
                         `DL:${data.licenceNo || ''}`,
@@ -4219,34 +4224,13 @@
                         `NID:${data.nid || ''}`,
                         `EXP:${data.expiryDate || ''}`
                     ].join('|');
-                    const size = 88;
 
-                    if (typeof window.QRCode === 'function') {
-                        try {
-                            const temp = document.createElement('div');
-                            new window.QRCode(temp, {
-                                text: qrPayload,
-                                width: size,
-                                height: size,
-                                colorDark: '#0f172a',
-                                colorLight: '#ffffff',
-                                correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : 1
-                            });
+                    container.style.display = 'flex';
+                    container.style.alignItems = 'center';
+                    container.style.justifyContent = 'center';
+                    container.innerHTML = '';
 
-                            const generated = temp.querySelector('canvas, img');
-                            if (generated) {
-                                generated.style.width = '100%';
-                                generated.style.height = '100%';
-                                generated.style.objectFit = 'contain';
-                                qrcodeContainer.appendChild(generated);
-                                return;
-                            }
-                        } catch (err) {
-                            console.warn('QRCode.js fallback triggered:', err);
-                        }
-                    }
-
-                    drawOfflineQR(qrcodeContainer, qrPayload, size);
+                    drawOfflineQR(container, qrPayload, 128);
                 }
 
                 function populateInputsFromLicenceObj(data) {
@@ -4560,6 +4544,16 @@
 
                 applyWatermarkLogo();
                 window.refreshSmartLicenceView(activeUserSession);
+
+                const qrGuardObserver = new MutationObserver(() => {
+                    const el = root.querySelector('#dlQrcodeContainer');
+                    if (el && !el.querySelector('canvas') && lastRenderedData) {
+                        renderQRCode(lastRenderedData);
+                    }
+                });
+                if (qrcodeContainer) {
+                    qrGuardObserver.observe(qrcodeContainer, { childList: true, subtree: false });
+                }
             };
 
             if (document.readyState === 'loading') {
